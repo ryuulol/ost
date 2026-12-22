@@ -1,0 +1,16 @@
+{
+  "cloudredirect": {
+    "files": {
+      "cloud_redirect.dll": {
+        "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/cloudredirect/cloud_redirect.dll",
+        "size": 1727488,
+        "sha256": "10e43b8a762c2c2da5dd2fce82dd73209a8883bd143595f72a086fcde8f21623"
+      },
+      "CloudRedirect.exe": {
+        "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/cloudredirect/CloudRedirect.exe",
+        "size": 9565591,
+        "sha256": "5a15983d6eb435e80d1375f3d013e87f4dd86d3618fb269ef0c64e2a1f1490a8"
+      }
+    }
+  }
+}
