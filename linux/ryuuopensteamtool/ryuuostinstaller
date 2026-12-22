@@ -1,0 +1,237 @@
+#!/bin/sh
+set -eu
+
+PRODUCT="RyuuOpenSteamTool"
+SO_NAME="libryuuopensteamtool.so"
+CDN_BASE="https://generator.ryuu.lol/files/linux/ryuuopensteamtool"
+CDN_FALLBACKS="https://raw.githubusercontent.com/ryuulol/ost/main/linux/ryuuopensteamtool https://cdn.jsdelivr.net/gh/ryuulol/ost@main/linux/ryuuopensteamtool"
+INSTALLER_SELF_URL="https://generator.ryuu.lol/files/linux/ryuuostinstaller"
+STAMP_MODE=""
+SILENT=0
+WAIT=0
+NO_RESTART=0
+STAGING=0
+GAMEMODE=0
+
+for arg in "$@"; do
+  case "$arg" in
+    --silent) SILENT=1 ;;
+    --wait) WAIT=1 ;;
+    --no-restart) NO_RESTART=1 ;;
+    --staging) STAGING=1 ;;
+    --gamemode) GAMEMODE=1 ;;
+  esac
+done
+
+log() { [ "$SILENT" -eq 1 ] || printf '%s\n' "$*"; }
+die() { printf '%s\n' "$*" >&2; exit 1; }
+
+detect_steam_root() {
+  for cand in \
+    "${STEAMROOT:-}" \
+    "$HOME/.local/share/Steam" \
+    "$HOME/.steam/steam" \
+    "$HOME/.steam/root" \
+    "$HOME/.var/app/com.valvesoftware.Steam/data/Steam"
+  do
+    [ -n "$cand" ] || continue
+    if [ -d "$cand/steamapps" ] || [ -d "$cand/config" ]; then
+      printf '%s\n' "$cand"
+      return 0
+    fi
+  done
+  return 1
+}
+
+download() {
+  url="$1"
+  out="$2"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL -A "RyuuOST/1.0" -H "X-Tool-Key: 65289475462112897071" -o "$out" "$url"
+  else
+    wget -q -O "$out" --header="X-Tool-Key: 65289475462112897071" --user-agent="RyuuOST/1.0" "$url"
+  fi
+}
+
+sha256_file() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{print $1}'
+  else
+    shasum -a 256 "$1" | awk '{print $1}'
+  fi
+}
+
+wait_for_steam_exit() {
+  [ "$WAIT" -eq 1 ] || return 0
+  i=0
+  while pgrep -x steam >/dev/null 2>&1 || pgrep -f 'steamrt64/steam' >/dev/null 2>&1; do
+    i=$((i + 1))
+    [ "$i" -ge 180 ] && die "Timed out waiting for Steam to exit"
+    sleep 1
+  done
+  pkill -f steamwebhelper >/dev/null 2>&1 || true
+  sleep 1
+}
+
+STEAMROOT="$(detect_steam_root)" || die "Could not find Steam root"
+log "Steam root: $STEAMROOT"
+wait_for_steam_exit
+
+CACHE="${XDG_DATA_HOME:-$HOME/.local/share}/$PRODUCT"
+STAGING_DIR="$CACHE/staging"
+mkdir -p "$STEAMROOT/config/lua" "$STEAMROOT/config/depotcache" "$STEAMROOT/depotcache" "$CACHE"
+
+install_one() {
+  name="$1"
+  url="$2"
+  dest="$STEAMROOT/$name"
+  if [ "$STAGING" -eq 1 ] && [ -f "$STAGING_DIR/$name" ]; then
+    cp -f "$STAGING_DIR/$name" "$dest"
+  else
+    tmp="$dest.tmp.$$"
+    downloaded=0
+    for base in "$CDN_BASE" $CDN_FALLBACKS; do
+      if download "$base/$name" "$tmp"; then
+        downloaded=1
+        break
+      fi
+    done
+    [ "$downloaded" -eq 1 ] || die "download failed: $name (all mirrors)"
+    mv -f "$tmp" "$dest"
+  fi
+  chmod 755 "$dest"
+  log "Installed $name"
+}
+
+if [ "$STAGING" -eq 1 ] && [ -f "$STAGING_DIR/$SO_NAME" ]; then
+  install_one "$SO_NAME" "$CDN_BASE/$SO_NAME"
+else
+  install_one "$SO_NAME" "$CDN_BASE/$SO_NAME"
+fi
+
+rm -f "$STEAMROOT/libopensteamtool.so"
+echo ryuuopensteamtool >"$STEAMROOT/ryuuost.txt"
+
+cat >"$STEAMROOT/opensteamtool_env.sh" <<EOF
+#!/bin/sh
+SO="$STEAMROOT/$SO_NAME"
+if [ -f "\$SO" ]; then
+  case ":\${LD_PRELOAD:-}:" in
+    *:"\$SO":*) ;;
+    *) export LD_PRELOAD="\$SO\${LD_PRELOAD:+:\$LD_PRELOAD}" ;;
+  esac
+fi
+EOF
+chmod 755 "$STEAMROOT/opensteamtool_env.sh"
+
+mkdir -p "$HOME/.config/environment.d"
+printf 'LD_PRELOAD=%s\n' "$STEAMROOT/$SO_NAME" >"$HOME/.config/environment.d/99-ryuu-ost.conf"
+
+mkdir -p "$HOME/.local/bin"
+cat >"$HOME/.local/bin/steam-ost" <<EOF
+#!/bin/sh
+STEAMROOT="$STEAMROOT"
+# shellcheck disable=SC1090
+[ -f "\$STEAMROOT/opensteamtool_env.sh" ] && . "\$STEAMROOT/opensteamtool_env.sh"
+if [ -x /usr/bin/steam.real ]; then
+  exec /usr/bin/steam.real "\$@"
+fi
+if [ -x /usr/bin/steam ]; then
+  exec /usr/bin/steam "\$@"
+fi
+if [ -x "\$HOME/.steam/steam/steam.sh" ]; then
+  exec "\$HOME/.steam/steam/steam.sh" "\$@"
+fi
+if [ -x "\$STEAMROOT/steam.sh" ]; then
+  exec "\$STEAMROOT/steam.sh" "\$@"
+fi
+echo "steam not found" >&2
+exit 1
+EOF
+chmod 755 "$HOME/.local/bin/steam-ost"
+cp -f "$HOME/.local/bin/steam-ost" "$HOME/.local/bin/steam"
+chmod 755 "$HOME/.local/bin/steam"
+
+mkdir -p "$HOME/.local/share/applications"
+cat >"$HOME/.local/share/applications/steam.desktop" <<EOF
+[Desktop Entry]
+Name=Steam
+Comment=Application for managing and playing games on Steam
+Exec=$HOME/.local/bin/steam-ost %U
+Icon=steam
+Terminal=false
+Type=Application
+Categories=Network;FileTransfer;Game;
+MimeType=x-scheme-handler/steam;x-scheme-handler/steamlink;
+PrefersNonDefaultGPU=true
+EOF
+
+if [ "$GAMEMODE" -eq 1 ]; then
+  if [ ! -x /usr/bin/steamos-readonly ] || [ ! -x /usr/bin/steam ] || ! command -v sudo >/dev/null 2>&1; then
+    log "Game Mode wrap skipped (not SteamOS or sudo/steam missing)."
+  elif passwd -S "$(whoami)" 2>/dev/null | grep -q ' NP '; then
+    die "Game Mode wrap needs a password. Run: passwd   then re-run with --gamemode"
+  else
+    log "Installing optional Steam Game Mode wrap (sudo)..."
+    sudo steamos-readonly disable
+    if [ ! -e /usr/bin/steam.real ]; then
+      sudo cp -a /usr/bin/steam /usr/bin/steam.real
+    fi
+    sudo tee /usr/bin/steam >/dev/null <<'WRAP'
+#!/bin/sh
+for envf in \
+  "$HOME/.local/share/Steam/opensteamtool_env.sh" \
+  "$HOME/.steam/steam/opensteamtool_env.sh" \
+  "$HOME/.steam/root/opensteamtool_env.sh"
+do
+  [ -f "$envf" ] || continue
+  # shellcheck disable=SC1090
+  . "$envf"
+  break
+done
+if [ -x /usr/bin/steam.real ]; then
+  exec /usr/bin/steam.real "$@"
+fi
+echo "steam.real missing" >&2
+exit 1
+WRAP
+    sudo chmod 755 /usr/bin/steam
+    sudo steamos-readonly enable || true
+    log "Game Mode Steam wrap installed."
+  fi
+fi
+
+if [ ! -f "$STEAMROOT/opensteamtool.toml" ]; then
+  cat >"$STEAMROOT/opensteamtool.toml" <<'EOF'
+[linux]
+enabled = true
+
+[update]
+auto = true
+check_on_start = true
+
+[log]
+level = "info"
+
+[manifest]
+url = "auto"
+EOF
+fi
+
+mkdir -p "$CACHE"
+cp -f "$0" "$CACHE/ryuuostinstaller" 2>/dev/null || true
+chmod 755 "$CACHE/ryuuostinstaller" 2>/dev/null || true
+
+log "$PRODUCT installed."
+log "Open Steam normally (menu / steam). Hook loads via ~/.local/bin/steam."
+log "Steam Deck Game Mode (optional): re-run with --gamemode after passwd"
+
+if [ "$NO_RESTART" -eq 0 ]; then
+  if [ -x "$HOME/.local/bin/steam" ]; then
+    log "Starting Steam..."
+    nohup "$HOME/.local/bin/steam" >/dev/null 2>&1 &
+  elif [ -x "$HOME/.local/bin/steam-ost" ]; then
+    log "Starting Steam..."
+    nohup "$HOME/.local/bin/steam-ost" >/dev/null 2>&1 &
+  fi
+fi
