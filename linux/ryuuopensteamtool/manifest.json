@@ -1,0 +1,10 @@
+{
+  "files": {
+    "libryuuopensteamtool.so": {
+      "url": "https://raw.githubusercontent.com/ryuulol/ost/main/linux/ryuuopensteamtool/libryuuopensteamtool.so",
+      "size": 1063264,
+      "md5": "13e87b5fd14877c0ea077f040b0c4022",
+      "sha256": "dad4bf6c919c5fd5bad72af80b66770a6783a9b73dac3c7c025d51a7981c8a42"
+    }
+  }
+}
