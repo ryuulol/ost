@@ -110,6 +110,12 @@ else
 fi
 
 rm -f "$STEAMROOT/libopensteamtool.so"
+
+mkdir -p "$STEAMROOT/opensteamtool"
+install_one "libdenuvo_layer.so" "$CDN_BASE/libdenuvo_layer.so"
+mv -f "$STEAMROOT/libdenuvo_layer.so" "$STEAMROOT/opensteamtool/libdenuvo_layer.so" 2>/dev/null || true
+[ -f "$STEAMROOT/opensteamtool/libdenuvo_layer.so" ] || cp -f "$STEAMROOT/libdenuvo_layer.so" "$STEAMROOT/opensteamtool/libdenuvo_layer.so" 2>/dev/null || true
+rm -f "$STEAMROOT/libdenuvo_layer.so"
 echo ryuuopensteamtool >"$STEAMROOT/ryuuost.txt"
 
 cat >"$STEAMROOT/opensteamtool_env.sh" <<EOF
