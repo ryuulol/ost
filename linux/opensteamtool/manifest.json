@@ -1,0 +1,10 @@
+{
+  "files": {
+    "libopensteamtool.so": {
+      "url": "https://raw.githubusercontent.com/ryuulol/ost/main/linux/opensteamtool/libopensteamtool.so",
+      "size": 1067472,
+      "md5": "1718170dd3bfb2e3c25f5a673458f54e",
+      "sha256": "eab3c39cba9477494a6349218c2ae340408ac3c72ef484b8026eeea86bdb902f"
+    }
+  }
+}
