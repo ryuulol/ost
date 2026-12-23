@@ -1,15 +1,71 @@
 {
   "cloudredirect": {
     "files": {
-      "cloud_redirect.dll": {
-        "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/cloudredirect/cloud_redirect.dll",
-        "size": 1727488,
-        "sha256": "10e43b8a762c2c2da5dd2fce82dd73209a8883bd143595f72a086fcde8f21623"
-      },
       "CloudRedirect.exe": {
         "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/cloudredirect/CloudRedirect.exe",
         "size": 9565591,
+        "md5": "75e32d65ccb3f1cf9df963c7dfeb3275",
         "sha256": "5a15983d6eb435e80d1375f3d013e87f4dd86d3618fb269ef0c64e2a1f1490a8"
+      },
+      "cloud_redirect.dll": {
+        "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/cloudredirect/cloud_redirect.dll",
+        "size": 1727488,
+        "md5": "8d76fd69d58df2b64ef52c5437c5f5b7",
+        "sha256": "10e43b8a762c2c2da5dd2fce82dd73209a8883bd143595f72a086fcde8f21623"
+      }
+    }
+  },
+  "opensteamtool": {
+    "files": {
+      "OpenSteamTool.dll": {
+        "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/opensteamtool/OpenSteamTool.dll",
+        "size": 2565632,
+        "md5": "658e3f74377096e835c6645b4ed42b00",
+        "sha256": "9d26fef783c0f62633d79da18b8393280bdfc52d224c909722c10462d4631941"
+      },
+      "dwmapi.dll": {
+        "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/opensteamtool/dwmapi.dll",
+        "size": 113664,
+        "md5": "857dcecaa19344a729084dc9c96b6f41",
+        "sha256": "15897aeacbecfbee3e14f5326d2f6a37cd69f021270d9e54645ec26805e2b897"
+      },
+      "xinput1_4.dll": {
+        "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/opensteamtool/xinput1_4.dll",
+        "size": 122880,
+        "md5": "3fd42f3380d9c6c8f2edce0c65ed92f5",
+        "sha256": "bfcddad8d49ac2a86a77bde4aaaf73085499f027f9e4a9ae821ffff12bdbb7a1"
+      }
+    }
+  },
+  "ryuuopensteamtool": {
+    "files": {
+      "OpenSteamTool.dll": {
+        "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/ryuuopensteamtool/OpenSteamTool.dll",
+        "size": 2673664,
+        "md5": "3eef242d09c34379b428cf4de79ac87a",
+        "sha256": "52b0d61a9e9969796a1880be2d9c2a9f0c4f297475c44cc8e60b82b2bb9bb457"
+      },
+      "dwmapi.dll": {
+        "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/ryuuopensteamtool/dwmapi.dll",
+        "size": 113664,
+        "md5": "d86b411b92a6c9e6179d9c5b5c104c0c",
+        "sha256": "2dd2fd3c1ba45e8f8bccf18198e9e7089f5e727c8a3aa96fae95b57f0718481c"
+      },
+      "xinput1_4.dll": {
+        "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/ryuuopensteamtool/xinput1_4.dll",
+        "size": 122880,
+        "md5": "4c8d25f14e2f8e6db565f78e825f1571",
+        "sha256": "aca75cc783e939a89b918a56922c48cb684d4a821352b26d733e8899f5cdc18f"
+      }
+    }
+  },
+  "steamtools_loader": {
+    "files": {
+      "xinput1_4.dll": {
+        "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/xinput1_4.dll",
+        "size": 673784,
+        "md5": "a0f3f5d8aedd622aaebc9251e10c15ed",
+        "sha256": "0efd139f4201aea356b6baddb159534badfeb388bb7dd54ee9d614f166cc64a2"
       }
     }
   }
