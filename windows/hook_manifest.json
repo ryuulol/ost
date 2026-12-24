@@ -18,7 +18,7 @@
       "OpenSteamTool.dll": {
         "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/opensteamtool/OpenSteamTool.dll",
         "size": 2626560,
-        "sha256": "befe428bb29e32767db9806a7b6bd3882aaa5737229926c418112e2456431190"
+        "sha256": "05a1af440dc9417e60967bf36005fce317ca6ef85736ec0d01579fd62f3928d3"
       },
       "dwmapi.dll": {
         "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/opensteamtool/dwmapi.dll",
@@ -36,8 +36,8 @@
     "files": {
       "OpenSteamTool.dll": {
         "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/ryuuopensteamtool/OpenSteamTool.dll",
-        "size": 2735616,
-        "sha256": "1e049ea91d78ab934ac0bacb6b5fe015e4a3c3fa3e0606e8f98f4bf047a4abbe"
+        "size": 2735104,
+        "sha256": "9c94ebde5cd96f1236309b27794cd1716d6639b99c8b1cec57cce2b944b24800"
       },
       "dwmapi.dll": {
         "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/ryuuopensteamtool/dwmapi.dll",
