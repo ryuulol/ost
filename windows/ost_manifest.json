@@ -3,7 +3,7 @@
     "OpenSteamTool.dll": {
       "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/opensteamtool/OpenSteamTool.dll",
       "size": 2591744,
-      "sha256": "02c80c147dffdd76bf852ddbf5657b07b596eef39a059cbbc000d28fbb7f002f"
+      "sha256": "902817e010f154c987b057ca8943fb1914c0dae2ba6b55300a0759e7e47bb47a"
     },
     "dwmapi.dll": {
       "url": "https://raw.githubusercontent.com/ryuulol/ost/main/windows/opensteamtool/dwmapi.dll",
