@@ -1,0 +1,254 @@
+#!/bin/sh
+set -eu
+
+CDN="https://generator.ryuu.lol/files/linux"
+CDN_FALLBACKS="https://raw.githubusercontent.com/ryuulol/rmt/main/linux https://cdn.jsdelivr.net/gh/ryuulol/rmt@main/linux"
+TOOL_KEY="65289475462112897071"
+INSTALL_DIR="${HOME}/RyuuManifestTool"
+RMT_NAME="RyuuManifestToolV2"
+
+log() { printf '%s\n' "$*"; }
+die() { printf '%s\n' "$*" >&2; exit 1; }
+
+need_cmd() {
+  command -v "$1" >/dev/null 2>&1
+}
+
+os_id() {
+  [ -f /etc/os-release ] || { printf 'unknown\n'; return; }
+  # shellcheck disable=SC1091
+  . /etc/os-release
+  printf '%s\n' "${ID:-unknown}"
+}
+
+os_like() {
+  [ -f /etc/os-release ] || { printf '\n'; return; }
+  # shellcheck disable=SC1091
+  . /etc/os-release
+  printf '%s\n' "${ID_LIKE:-}"
+}
+
+is_steamos() {
+  [ -f /etc/os-release ] || return 1
+  grep -qiE '^(ID|ID_LIKE)=.*steamos' /etc/os-release 2>/dev/null && return 0
+  grep -qi 'steamos' /etc/os-release 2>/dev/null && return 0
+  [ -x /usr/bin/steamos-readonly ] && return 0
+  return 1
+}
+
+is_bazzite() {
+  [ -f /etc/os-release ] || return 1
+  grep -qiE '^ID=bazzite' /etc/os-release 2>/dev/null && return 0
+  grep -qi 'bazzite' /etc/os-release 2>/dev/null && return 0
+  return 1
+}
+
+is_arch_family() {
+  id="$(os_id)"
+  like="$(os_like)"
+  case "$id" in
+    arch|cachyos|endeavouros|manjaro|garuda) return 0 ;;
+  esac
+  printf '%s %s' "$id" "$like" | grep -qiE '(^|[[:space:]])(arch|archlinux)([[:space:]]|$)' && return 0
+  need_cmd pacman && ! need_cmd apt-get && ! need_cmd rpm-ostree && return 0
+  return 1
+}
+
+is_debian_family() {
+  id="$(os_id)"
+  like="$(os_like)"
+  case "$id" in
+    ubuntu|linuxmint|debian|pop|elementary|zorin) return 0 ;;
+  esac
+  printf '%s %s' "$id" "$like" | grep -qiE '(debian|ubuntu)' && return 0
+  need_cmd apt-get && return 0
+  return 1
+}
+
+download() {
+  url="$1"
+  out="$2"
+  if need_cmd curl; then
+    curl -fsSL -A "RyuuOST/1.0" -H "X-Tool-Key: ${TOOL_KEY}" -o "$out" "$url"
+  elif need_cmd wget; then
+    wget -q -O "$out" --header="X-Tool-Key: ${TOOL_KEY}" --user-agent="RyuuOST/1.0" "$url"
+  else
+    die "Need curl or wget"
+  fi
+}
+
+lib_ok() {
+  if need_cmd ldconfig; then
+    ldconfig -p 2>/dev/null | grep -q 'libwebkit2gtk-4.1.so.0' && return 0
+  fi
+  [ -e /usr/lib/libwebkit2gtk-4.1.so.0 ] && return 0
+  [ -e /usr/lib64/libwebkit2gtk-4.1.so.0 ] && return 0
+  [ -e /usr/lib/x86_64-linux-gnu/libwebkit2gtk-4.1.so.0 ] && return 0
+  find /usr/lib /usr/lib64 /usr/lib/x86_64-linux-gnu -name 'libwebkit2gtk-4.1.so.0*' 2>/dev/null | grep -q . && return 0
+  return 1
+}
+
+need_password() {
+  if passwd -S "$(whoami)" 2>/dev/null | grep -q ' NP '; then
+    die "No password set. Run: passwd   then re-run this script."
+  fi
+}
+
+install_deps_steamos() {
+  if lib_ok; then
+    log "WebKitGTK 4.1 already present."
+    return 0
+  fi
+  need_cmd sudo || die "sudo is required to install SteamOS packages"
+  need_password
+  need_cmd steamos-readonly || die "steamos-readonly not found; install webkit2gtk-4.1 manually"
+
+  log "Unlocking SteamOS filesystem (needs sudo)..."
+  sudo steamos-readonly disable
+  trap 'sudo steamos-readonly enable || true' EXIT
+
+  log "Setting up pacman keys..."
+  sudo pacman-key --init || true
+  sudo pacman-key --populate archlinux || true
+  sudo pacman-key --populate holo || true
+
+  log "Installing RMT dependencies..."
+  if ! sudo pacman -S --noconfirm --needed webkit2gtk-4.1 gtk3 curl 2>/dev/null; then
+    sudo pacman -Sy --noconfirm --needed webkit2gtk-4.1 gtk3 curl || \
+      sudo pacman -Sy --noconfirm --needed --overwrite '*' webkit2gtk-4.1 gtk3 curl
+  fi
+
+  sudo steamos-readonly enable || true
+  trap - EXIT
+
+  lib_ok || die "webkit2gtk-4.1 still missing after install"
+  log "Dependencies installed."
+}
+
+install_deps_arch() {
+  if lib_ok; then
+    log "WebKitGTK 4.1 already present."
+    return 0
+  fi
+  need_cmd sudo || die "sudo is required"
+  log "Installing deps with pacman (needs sudo)..."
+  sudo pacman -Sy --noconfirm --needed webkit2gtk-4.1 gtk3 curl || \
+    sudo pacman -S --noconfirm --needed webkit2gtk-4.1 gtk3 curl
+  lib_ok || die "webkit2gtk-4.1 still missing after install"
+}
+
+install_deps_debian() {
+  if lib_ok; then
+    log "WebKitGTK 4.1 already present."
+    return 0
+  fi
+  need_cmd sudo || die "sudo is required"
+  log "Installing deps with apt (needs sudo)..."
+  sudo apt-get update -y
+  sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0 curl
+  lib_ok || die "libwebkit2gtk-4.1-0 still missing after install"
+}
+
+install_deps_bazzite() {
+  if lib_ok; then
+    log "WebKitGTK 4.1 already present."
+    return 0
+  fi
+  if need_cmd rpm-ostree; then
+    need_cmd sudo || die "sudo is required"
+    log "Bazzite/immutable: layering WebKitGTK with rpm-ostree (needs sudo)..."
+    log "This may require a reboot before RMT can open."
+    if sudo rpm-ostree install -y webkit2gtk4.1 gtk3 curl 2>/dev/null || \
+       sudo rpm-ostree install -y webkit2gtk4.1-devel gtk3 curl 2>/dev/null || \
+       sudo rpm-ostree install -y webkit2gtk4.1 gtk3 2>/dev/null; then
+      log "Packages layered. Reboot, then re-run this script if RMT still fails to open."
+      return 0
+    fi
+  fi
+  if need_cmd dnf; then
+    need_cmd sudo || die "sudo is required"
+    log "Installing deps with dnf (needs sudo)..."
+    sudo dnf install -y webkit2gtk4.1 gtk3 curl || sudo dnf install -y webkitgtk4 gtk3 curl
+    return 0
+  fi
+  die "On Bazzite install WebKitGTK 4.1 (webkit2gtk4.1) then re-run, or use the AppImage if hosted."
+}
+
+install_rmt() {
+  mkdir -p "$INSTALL_DIR"
+  tmp="${INSTALL_DIR}/${RMT_NAME}.tmp.$$"
+  log "Downloading ${RMT_NAME}..."
+  ok=0
+  for base in "$CDN" $CDN_FALLBACKS; do
+    if download "${base}/${RMT_NAME}" "$tmp"; then ok=1; break; fi
+  done
+  [ "$ok" -eq 1 ] || die "download failed: ${RMT_NAME} (all mirrors)"
+  mv -f "$tmp" "${INSTALL_DIR}/${RMT_NAME}"
+  chmod 755 "${INSTALL_DIR}/${RMT_NAME}"
+
+  apps="${HOME}/.local/share/applications"
+  mkdir -p "$apps" "${HOME}/.local/bin"
+  cat >"${apps}/RyuuManifestToolV2.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Ryuu Manifest Tool
+Exec="${INSTALL_DIR}/${RMT_NAME}"
+Icon=RyuuManifestToolV2
+Terminal=false
+Categories=Utility;
+EOF
+  ln -sfn "${INSTALL_DIR}/${RMT_NAME}" "${HOME}/.local/bin/${RMT_NAME}"
+  case ":${PATH}:" in
+    *:"${HOME}/.local/bin":*) ;;
+    *) log "Note: add ~/.local/bin to PATH if the app menu entry is missing." ;;
+  esac
+  log "Installed to ${INSTALL_DIR}/${RMT_NAME}"
+}
+
+log "Ryuu Linux setup"
+log "================"
+DISTRO="$(os_id)"
+log "Detected: ${DISTRO}"
+
+if is_steamos; then
+  log "SteamOS / Steam Deck — use Desktop Mode."
+  install_deps_steamos
+elif is_bazzite; then
+  log "Bazzite detected."
+  install_deps_bazzite
+elif is_arch_family; then
+  log "Arch / CachyOS-style pacman distro detected."
+  install_deps_arch
+elif is_debian_family; then
+  log "Debian / Ubuntu / Mint-style apt distro detected."
+  install_deps_debian
+else
+  log "Unknown distro — trying common package managers."
+  if need_cmd pacman; then
+    install_deps_arch
+  elif need_cmd apt-get; then
+    install_deps_debian
+  elif need_cmd rpm-ostree || need_cmd dnf; then
+    install_deps_bazzite
+  else
+    die "Install WebKitGTK 4.1 + GTK3, then re-run."
+  fi
+fi
+
+install_rmt
+
+log ""
+log "Done."
+log "Open RMT from the app menu, or run:"
+log "  ${INSTALL_DIR}/${RMT_NAME}"
+log ""
+log "Then install the Steam hook:"
+log "  curl -fsSL ${CDN}/ryuuostinstaller | sh"
+log "  # or: curl -fsSL ${CDN}/ostinstaller | sh"
+log ""
+if is_steamos; then
+  log "Steam Deck Game Mode (optional, needs passwd):"
+  log "  curl -fsSL ${CDN}/ryuuostinstaller | sh -s -- --gamemode"
+  log ""
+  log "After a SteamOS system update, re-run this script if RMT fails to open."
+fi
