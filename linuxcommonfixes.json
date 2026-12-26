@@ -1,0 +1,24 @@
+[
+ {
+  "id": "linux-games-not-in-library",
+  "title": "Games not showing in library",
+  "summary": "Games added through ManifestTool don't show up in Game Mode or the library on Steam Deck / SteamOS. This usually means Game Mode support is disabled, so Game Mode launches Steam without the hook.",
+  "fixes": [
+   {
+    "id": "enable-gamemode-library",
+    "title": "Enable Game Mode",
+    "description": "Wraps /usr/bin/steam so the Game Mode Steam button launches Steam with the hook preloaded. A terminal opens — your password may be required (SteamOS ships without one; it offers to set it).",
+    "type": "enable_gamemode",
+    "show_if_gamemode_disabled": true,
+    "action_label": "Enable Game Mode"
+   },
+   {
+    "id": "restart-steam-library",
+    "title": "Restart Steam",
+    "description": "After enabling Game Mode (or installing the hook), fully restart Steam so the library refreshes.",
+    "type": "restart_steam",
+    "action_label": "Restart Steam"
+   }
+  ]
+ }
+]
