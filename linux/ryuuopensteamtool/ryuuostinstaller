@@ -12,6 +12,8 @@ WAIT=0
 NO_RESTART=0
 STAGING=0
 GAMEMODE=0
+NO_GAMEMODE=0
+UNINSTALL=0
 
 for arg in "$@"; do
   case "$arg" in
@@ -20,11 +22,22 @@ for arg in "$@"; do
     --no-restart) NO_RESTART=1 ;;
     --staging) STAGING=1 ;;
     --gamemode) GAMEMODE=1 ;;
+    --no-gamemode) NO_GAMEMODE=1 ;;
+    --uninstall) UNINSTALL=1 ;;
   esac
 done
 
 log() { [ "$SILENT" -eq 1 ] || printf '%s\n' "$*"; }
 die() { printf '%s\n' "$*" >&2; exit 1; }
+
+ask() {
+  ans=""
+  if [ -r /dev/tty ]; then
+    printf '%s' "$1" >/dev/tty
+    IFS= read -r ans </dev/tty || ans=""
+  fi
+  printf '%s\n' "$ans"
+}
 
 detect_steam_root() {
   for cand in \
@@ -75,6 +88,26 @@ wait_for_steam_exit() {
 
 STEAMROOT="$(detect_steam_root)" || die "Could not find Steam root"
 log "Steam root: $STEAMROOT"
+
+if [ "$UNINSTALL" -eq 1 ]; then
+  rm -f "$STEAMROOT/$SO_NAME" "$STEAMROOT/opensteamtool_env.sh" \
+    "$STEAMROOT/ryuuost.txt" "$STEAMROOT/opensteamtool.toml"
+  rm -rf "$STEAMROOT/opensteamtool"
+  rm -f "$HOME/.local/bin/steam-ost" "$HOME/.local/bin/steam" \
+    "$HOME/.local/share/applications/steam.desktop" \
+    "$HOME/.config/environment.d/99-ryuu-ost.conf"
+  rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/OpenSteamTool/ostinstaller" "${XDG_DATA_HOME:-$HOME/.local/share}/RyuuOpenSteamTool/ryuuostinstaller"
+  if [ -x /usr/bin/steamos-readonly ] && [ -f /usr/bin/steam.real ]; then
+    log "Restoring Steam Game Mode wrap (sudo)..."
+    sudo steamos-readonly disable
+    sudo mv -f /usr/bin/steam.real /usr/bin/steam
+    sudo steamos-readonly enable || true
+    log "Game Mode wrap removed."
+  fi
+  log "$PRODUCT uninstalled. Desktop Steam restored."
+  exit 0
+fi
+
 wait_for_steam_exit
 
 CACHE="${XDG_DATA_HOME:-$HOME/.local/share}/$PRODUCT"
@@ -110,13 +143,13 @@ else
 fi
 
 rm -f "$STEAMROOT/libopensteamtool.so"
+echo ryuuopensteamtool >"$STEAMROOT/ryuuost.txt"
 
 mkdir -p "$STEAMROOT/opensteamtool"
 install_one "libdenuvo_layer.so" "$CDN_BASE/libdenuvo_layer.so"
 mv -f "$STEAMROOT/libdenuvo_layer.so" "$STEAMROOT/opensteamtool/libdenuvo_layer.so" 2>/dev/null || true
 [ -f "$STEAMROOT/opensteamtool/libdenuvo_layer.so" ] || cp -f "$STEAMROOT/libdenuvo_layer.so" "$STEAMROOT/opensteamtool/libdenuvo_layer.so" 2>/dev/null || true
 rm -f "$STEAMROOT/libdenuvo_layer.so"
-echo ryuuopensteamtool >"$STEAMROOT/ryuuost.txt"
 
 cat >"$STEAMROOT/opensteamtool_env.sh" <<EOF
 #!/bin/sh
@@ -172,12 +205,49 @@ MimeType=x-scheme-handler/steam;x-scheme-handler/steamlink;
 PrefersNonDefaultGPU=true
 EOF
 
+if [ "$GAMEMODE" -eq 0 ] && [ "$NO_GAMEMODE" -eq 0 ] && [ "$SILENT" -eq 0 ] && [ -x /usr/bin/steamos-readonly ] && [ -x /usr/bin/steam ]; then
+  if [ -f /usr/bin/steam.real ]; then
+    log ""
+    log "Game Mode wrap is currently ENABLED (Steam starts with $PRODUCT)."
+    ans="$(ask "Disable it? [y/N] ")"
+    case "$ans" in
+      [yY]|[yY][eE][sS]) NO_GAMEMODE=1 ;;
+    esac
+  else
+    log ""
+    ans="$(ask "Enable Steam Game Mode support (starts $PRODUCT with Steam, needs sudo+passwd)? [y/N] ")"
+    case "$ans" in
+      [yY]|[yY][eE][sS]) GAMEMODE=1 ;;
+    esac
+  fi
+fi
+
+if [ "$NO_GAMEMODE" -eq 1 ]; then
+  if [ -x /usr/bin/steamos-readonly ] && [ -f /usr/bin/steam.real ]; then
+    log "Disabling Game Mode wrap (sudo)..."
+    sudo steamos-readonly disable
+    sudo mv -f /usr/bin/steam.real /usr/bin/steam
+    sudo steamos-readonly enable || true
+    log "Game Mode wrap disabled. Steam restored."
+  else
+    log "Game Mode wrap not installed; nothing to disable."
+  fi
+fi
+
 if [ "$GAMEMODE" -eq 1 ]; then
   if [ ! -x /usr/bin/steamos-readonly ] || [ ! -x /usr/bin/steam ] || ! command -v sudo >/dev/null 2>&1; then
     log "Game Mode wrap skipped (not SteamOS or sudo/steam missing)."
-  elif passwd -S "$(whoami)" 2>/dev/null | grep -q ' NP '; then
-    die "Game Mode wrap needs a password. Run: passwd   then re-run with --gamemode"
   else
+    if passwd -S "$(whoami)" 2>/dev/null | grep -q ' NP '; then
+      log "Game Mode needs a user password for sudo (SteamOS ships without one)."
+      ans="$(ask "Set one now? (runs passwd) [y/N] ")"
+      case "$ans" in
+        [yY]|[yY][eE][sS]) passwd || true ;;
+      esac
+      if passwd -S "$(whoami)" 2>/dev/null | grep -q ' NP '; then
+        die "Game Mode wrap needs a password. Run: passwd   then re-run with --gamemode"
+      fi
+    fi
     log "Installing optional Steam Game Mode wrap (sudo)..."
     sudo steamos-readonly disable
     if [ ! -e /usr/bin/steam.real ]; then
@@ -230,7 +300,14 @@ chmod 755 "$CACHE/ryuuostinstaller" 2>/dev/null || true
 
 log "$PRODUCT installed."
 log "Open Steam normally (menu / steam). Hook loads via ~/.local/bin/steam."
-log "Steam Deck Game Mode (optional): re-run with --gamemode after passwd"
+if [ "$GAMEMODE" -eq 1 ]; then
+  log "Game Mode: enabled (Steam starts with $PRODUCT)."
+  log "To turn off later: re-run this installer and answer y to disable,"
+  log "or: curl -fsSL ${INSTALLER_SELF_URL} | sh -s -- --no-gamemode"
+else
+  log "Game Mode: off. Enable later: curl -fsSL ${INSTALLER_SELF_URL} | sh -s -- --gamemode"
+fi
+log "Uninstall: curl -fsSL ${INSTALLER_SELF_URL} | sh -s -- --uninstall"
 
 if [ "$NO_RESTART" -eq 0 ]; then
   if [ -x "$HOME/.local/bin/steam" ]; then
