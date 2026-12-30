@@ -2,9 +2,9 @@
   "files": {
     "libryuuopensteamtool.so": {
       "url": "https://raw.githubusercontent.com/ryuulol/ost/main/linux/ryuuopensteamtool/libryuuopensteamtool.so",
-      "size": 1063264,
-      "sha256": "dad4bf6c919c5fd5bad72af80b66770a6783a9b73dac3c7c025d51a7981c8a42",
-      "md5": "13e87b5fd14877c0ea077f040b0c4022"
+      "size": 1076056,
+      "sha256": "6ba6fa513d8b5f666133a7bec0147edd923b0e411940cd101e91cb625bfa0c12",
+      "md5": "df31895acc9b34788e5e15e63e8b92e2"
     }
   }
 }
